@@ -155,22 +155,40 @@ structures.
 
 Stores document data, including non-indexed payload.
 
-:question: Should forward index be sharded together with the inverted index? This makes little difference when all resides on the same machine, but impacts distributed systems where shards are on different machines. Note that some of the document-indexed data must be available at query time for scoring, so does it make sense to make forward index part of the overall "Index" structure?
+:question: Should forward index be sharded together with the inverted index?
+This makes little difference when all resides on the same machine, but impacts
+distributed systems where shards are on different machines. Note that some of
+the document-indexed data must be available at query time for scoring, so does
+it make sense to make forward index part of the overall "Index" structure?
 
 ## Index
 
-Index stores searchable text data. A single index is parameterized by its encoding format and other properties like whethe it is quantized or not.
+Index stores searchable text data. A single index is parameterized by its
+encoding format and other properties like whethe it is quantized or not.
 
 ## Shard (Index segment)
 
-A single static inverted index structure, along with auxiliary data, such as document lengths, max scores (or frequencies), etc.
+A single static inverted index structure, along with auxiliary data, such as
+document lengths, max scores (or frequencies), etc.
 
-:question: Should we follow the existing naming convention and call it "index segment" as opposed to "shard"? This may be a good idea as "shard" could be regarded as a set of multiple index segments for purposes of distributing over multiple machines.
+:question: Should we follow the existing naming convention and call it "index
+segment" as opposed to "shard"? This may be a good idea as "shard" could be
+regarded as a set of multiple index segments for purposes of distributing over
+multiple machines.
 
-## Local Term Lexicon
+### Posting Lists
 
-Maps terms to internal docIDs. Part of a shard.
+A static inverted index containing all of the shard's postings.
+
+### Document lengths
+
+Maps document IDs to lengths.
+
+### Local Term Lexicon
+
+Maps terms to internal docIDs.
 
 ## Global Term Lexicon
 
-Maps terms to global statistics used in scoring, e.g., no. term occurrences or no. term postings.
+Maps terms to global statistics used in scoring, e.g., no. term occurrences or
+no. term postings.
