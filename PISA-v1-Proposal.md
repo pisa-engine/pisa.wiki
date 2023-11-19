@@ -64,11 +64,14 @@ v1, but rather we should have them in mind when designing.
 
 **Index updates.** We want a facility to update an existing index. This
 will likely mean we want to implement two functionality: index merging
-and querying multiple indexes at a time. Having those, we can implement
-logic for adding new documents. Similarly, we can think of document
-deletion, which most likely involves marking documents as deleted in the
-existing index, and "committing" the deletes by rebuilding the index
-structure without the marked documents.
+and querying multiple indexes at a time. Additionally, we may want to
+implement an in-memory dynamic index for new documents before they are
+written to the disk in the usual format. Similarly, we can think of
+document deletion, which most likely involves marking documents as
+deleted in the existing index, and "committing" the deletes by
+rebuilding the index structure without the marked documents.
+Furthermore, document modifications can be implemented by adding a new
+document and marking the old one for deletion.
 
 **Building index from collection.** This may be at least partially
 covered by index updates, or at least is related to it. A user that is
@@ -88,10 +91,20 @@ APIs for index operations. We can aim at compatibility between REST API
 and CLI, but the server would allow us to do some additional in-memory
 caching, and delay writing some things to disk when doing many updates.
 
-**Faceted search.** Searching across multiple indexed "fields".
+**Faceted search.** Searching across multiple indexed "fields". This a
+down-the-road nice-to-have, but we should at least make our architecture
+facilitate it for the future or 3rd party implementations.
 
 **Disabling features at compile time.** Although we want to cover many
 compression and retrieval algorithms, this comes at a high cost during
 compilation. For many (most?) use cases, however, a user wants a single
 encoding. Thus, it would be very beneficial if we could disable some of
 them at compile time, reducing compilation time and binary size.
+
+**Reranking.** Multi-stage ranking is something we want to address in
+the future. Therefore, we should make sure that we facilitate easy and
+efficient feature calculation.
+
+**Dense retrieval.** Dense retrieval will require separate type of index
+and therefore will have little impact on the design of the index itself,
+but we should consider it when designing high-level functionality.
