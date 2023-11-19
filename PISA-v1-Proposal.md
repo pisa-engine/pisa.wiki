@@ -141,4 +141,28 @@ Dense retrieval will require separate type of index
 and therefore will have little impact on the design of the index itself,
 but we should consider it when designing high-level functionality.
 
+# Definitions
 
+> This is a work-in-progress list of definitions, subject to change
+
+## Collection
+
+Collection represents any data created from a given corpus. This includes any
+fields (at first, only one), shards, lexicons, and any other related data
+structures.
+
+## Forward Index
+
+Stores document data, including non-indexed payload.
+
+:question: Should forward index be sharded together with the inverted index? This makes little difference when all resides on the same machine, but impacts distributed systems where shards are on different machines. Note that some of the document-indexed data must be available at query time for scoring, so does it make sense to make forward index part of the overall "Index" structure?
+
+## Index
+
+Index stores searchable text data. A single index is parameterized by its encoding format and other properties like whethe it is quantized or not.
+
+## Shard (Index segment)
+
+A single static inverted index structure, along with auxiliary data, such as document lengths, max scores (or frequencies), etc.
+
+:question: Should we follow the existing naming convention and call it "index segment" as opposed to "shard"? This may be a good idea as "shard" could be regarded as a set of multiple index segments for purposes of distributing over multiple machines.
