@@ -166,3 +166,11 @@ Index stores searchable text data. A single index is parameterized by its encodi
 A single static inverted index structure, along with auxiliary data, such as document lengths, max scores (or frequencies), etc.
 
 :question: Should we follow the existing naming convention and call it "index segment" as opposed to "shard"? This may be a good idea as "shard" could be regarded as a set of multiple index segments for purposes of distributing over multiple machines.
+
+## Local Term Lexicon
+
+Maps terms to internal docIDs. Part of a shard.
+
+## Global Term Lexicon
+
+Maps terms to global statistics used in scoring, e.g., no. term occurrences or no. term postings.
