@@ -1,0 +1,97 @@
+# Introduction
+
+The purpose of this document is to propose a high-level architecture and
+format of PISA index and related structures.
+
+## Goals
+
+This section describes the desired outcomes of the proposed design, in
+no particular order.
+
+### General
+
+**Performance.** We aim to preserve the high-performance nature of the
+project. Although some concessions might be made to facilitate new
+functionality, the performance when not using those should generally not
+decline. However, in certain cases, we may still decide to sacrifice
+some performance if it improves maintainability or user experience,
+though these would have to be consider on a case-by-case basis, and
+should be avoided if possible.
+
+**Functionality.** We want to preserve the existing functionality unless
+we deem some of it unnecessary. For example, we want to maintain the
+support for a range of different retrieval algorithms, index compression
+techniques, etc. It is acceptable that some _new_ functionality excludes
+some of these or otherwise compromises performance for them, e.g., if we
+introduce index updates, it may be less efficient to do it for quantized
+indexes, but the current functionality of the quantized indexes should
+be maintained.
+
+**Easy by default, powerful if needed.** We want to make it easier to
+use by default, but still powerful and flexible if needed. For example,
+we want to introduce abstractions to manage an index without having to
+manually keep track of all individual files (index, lexicon, metadata,
+etc.), but we still want to maintain low-level access to those if
+needed for a power user.
+
+**Composability.** Our code should facilitate building custom systems. A
+single component, e.g., inverted index or lexicon, should be decoupled
+enough to use on its own.
+
+**Extensibility.** The project should be easy to extend with new
+functionality, which is especially important for academic purposes.
+
+**Safety.** We currently suffer from many segfaults whenever someone
+makes a mistake, e.g., passes the wrong encoding value when running
+queries. This should be avoided by encoding these parameters in the
+index itself, so that checks can be made and we can gracefully shut down
+if two components are not compatible.
+
+**Stability.** The v1 API should be stable and backwards-compatible.
+Thus, we should also clearly delineate which parts of the code are part
+of the public API, e.g., by moving any "private" template code to a
+separate "private" namespace (such as `pisa::details`). This should be
+clearly documented.
+
+**Documentation.** We should clearly document all the components and
+public-facing APIs and commands.
+
+### Functionality
+
+This is a list of new functionality we would like to support in the
+future. Note that this does not mean these have to be implemented for
+v1, but rather we should have them in mind when designing.
+
+**Index updates.** We want a facility to update an existing index. This
+will likely mean we want to implement two functionality: index merging
+and querying multiple indexes at a time. Having those, we can implement
+logic for adding new documents. Similarly, we can think of document
+deletion, which most likely involves marking documents as deleted in the
+existing index, and "committing" the deletes by rebuilding the index
+structure without the marked documents.
+
+**Building index from collection.** This may be at least partially
+covered by index updates, or at least is related to it. A user that is
+not interested in index details should be able to feed documents to PISA
+and get all necessary structures instead of manually going through
+multiple stages.
+
+**Unification of compressed and uncompressed index formats.** We should
+be able to index documents straight to the compressed format, and use
+the compressed format in place of the uncompressed one when doing things
+like computing max-scores. We do not want to take away the ability to
+first invert and then use uncompressed index for operations like
+reordering documents, but rather make it an optional step.
+
+**Server mode.** We want the ability to run PISA as a server and expose
+APIs for index operations. We can aim at compatibility between REST API
+and CLI, but the server would allow us to do some additional in-memory
+caching, and delay writing some things to disk when doing many updates.
+
+**Faceted search.** Searching across multiple indexed "fields".
+
+**Disabling features at compile time.** Although we want to cover many
+compression and retrieval algorithms, this comes at a high cost during
+compilation. For many (most?) use cases, however, a user wants a single
+encoding. Thus, it would be very beneficial if we could disable some of
+them at compile time, reducing compilation time and binary size.
