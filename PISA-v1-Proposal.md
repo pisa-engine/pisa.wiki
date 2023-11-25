@@ -291,3 +291,28 @@ algorithms will have a relaxed requirement.
 
 Similarly, we can define concepts for other cursors, e.g., for posting
 lists stored in score-at-a-time (SAAT) order.
+
+## Transformations & Aggregations
+
+Two major operations on posting cursors are transformations and
+aggregations.
+
+A transformation takes a cursor, or multiple cursors, and produces
+another cursor. An example of a transformation is a scoring cursor.
+Given a cursor and a scoring function (with some additional data used
+for scoring the particular term/list), it produces another cursor with a
+floating point payload. A different kind of transformation are union or
+intersection. These can be used for more complex retrieval
+algorithms[^1].
+
+To retrieve the final set of documents, we employ aggregations. They
+take one or more cursors, and return a set of retrieved documents. For
+each algorithm, we define a _collector_. For example, if we want to
+retrieve all of the matching documents, we can define a collector that
+takes a list of cursors, transforms them into a union (or intersection),
+and collects them to a vector. This collector takes any type of cursor.
+Other cursor may constrain the type of cursors they accept. For example,
+the `MaxScore` or `BlockMaxWand` collectors will require a special
+max-score and blockmax-score (sorted) cursors, respectively.
+
+[^1]: For example: https://dl.acm.org/doi/abs/10.1145/3488560.3498489
