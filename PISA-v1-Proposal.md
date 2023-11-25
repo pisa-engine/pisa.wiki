@@ -192,3 +192,102 @@ Maps terms to internal docIDs.
 
 Maps terms to global statistics used in scoring, e.g., no. term occurrences or
 no. term postings.
+
+# Inverted Index
+
+An inverted index in context of this document is a static inverted index
+structure over a single text field. It does not support adding or
+modifying documents -- this is something that would be done on a higher
+level. However, we may need a way of marking documents for deletion on a
+lower level because we can't simply filter them out at the end (we would
+end up with fewer documents than requested). That said, it is probably
+best to encode that in the that in a separate structure and handle that
+when aggregating top-_k_ documents as opposed to having it encoded
+directly in the index. This way, we may optimize retrieval in cases when
+no deletions are detected.
+
+An inverted index is parameterized by the type of posting list encoding.
+Posting lists contain pairs of document IDs and an integer payload
+(frequency or quantized score).
+
+The index interface must provide the following functionality:
+* return size (number of terms),
+* return number of documents,
+* access a posting list at a given position (equivalent to the term ID).
+
+Some additional functionality may be provided, such as _iterating_ over
+all posting lists.
+
+Note that we do not mention any merging capability here, as merging must
+be done at the segment level (which includes lexicons and document
+lengths).
+
+We can express the index interface in terms of C++ concept:
+
+```cpp
+template <typename T, typename Cursor>
+concept InvertedIndex = PostingCursor<Cursor, std::uint32_t>
+&& requires(T const i, std::uint32_t termid) {
+    { i.operator[](termid) } -> std::same_as<Cursor>;
+    { i.num_docs() } -> std::convertible_to<std::size_t>;
+    { i.size() } -> std::convertible_to<std::size_t>;
+};
+```
+
+When accessing a posting list, we get a _posting cursor_, expressed here
+by the `PostingCursor` concept, which will be explained below.
+
+Notice that the cursor is parameterized by another type. This is because
+this concept is broader than just reading from an index structure. For
+example, we can apply a transformation for posting scoring, which
+produces a cursor of type `T` that satisfies `PostingCursor<T, float>`.
+
+## Posting Cursor
+
+As mentioned above, a cursor is parameterized by its payload, which is
+always an integer for an inverted index representation, but can be
+different if we apply a transformation.
+
+Any cursor implements the following functionality:
+* return the number of postings in the list,
+* return the document ID at the current position,
+* return the payload value the current position,
+* move to the next position.
+
+Here is a C++ concept representation:
+
+```
+template <typename C, typename Payload>
+concept PostingCursor = requires(C const &cursor, Payload payload)
+{
+    { cursor.docid() } -> std::convertible_to<std::uint32_t>;
+    { cursor.size() } noexcept -> std::convertible_to<std::size_t>;
+} && requires(C cursor) {
+    { cursor.value() } -> std::convertible_to<Payload>;
+    cursor.next();
+};
+```
+
+We can build upon this definition to define some specialized cursors.
+For example, for a posting list in which the postings are sorted in the
+increasing order of document IDs, we define an additional function
+`next_geq(d)` that moves the cursor to the next position at which the
+document ID is at least `docid` (this operation doesn't make sense if
+the ordering is different).
+
+Thus, we can define `SortedPostingCursor` as follows:
+
+```
+template <typename C, typename Payload>
+concept SortedPostingCursor = PostingCursor<C, Payload>
+&& requires(C cursor, std::uint32_t docid) {
+    cursor.next_geq(docid);
+};
+```
+
+Any document-at-a-time (DAAT) retrieval algorithm will require this
+concept to be satisfied by the cursors, while term-at-a-time (TAAT)
+algorithms will have a relaxed requirement.
+
+Similarly, we can define concepts for other cursors, e.g., for posting
+lists stored in score-at-a-time (SAAT) order.
