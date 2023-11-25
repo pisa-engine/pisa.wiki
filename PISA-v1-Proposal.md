@@ -256,7 +256,7 @@ Any cursor implements the following functionality:
 
 Here is a C++ concept representation:
 
-```
+```cpp
 template <typename C, typename Payload>
 concept PostingCursor = requires(C const &cursor, Payload payload)
 {
@@ -277,7 +277,7 @@ the ordering is different).
 
 Thus, we can define `SortedPostingCursor` as follows:
 
-```
+```cpp
 template <typename C, typename Payload>
 concept SortedPostingCursor = PostingCursor<C, Payload>
 && requires(C cursor, std::uint32_t docid) {
@@ -321,3 +321,65 @@ allow for composing multiple segments? For example, if we run a query on
 aggregate state (top-k heap), and then we define a collector over those
 `n` cursors. Can we do this? Is it preferable over running multiple
 queries over segments and then merging the results?
+
+## Index Segment
+
+A single segment contains an inverted index as described above together
+with some additional data:
+* document lexicon,
+* document lengths,
+* local term lexicon,
+* term max payloads,
+* block-max payload skip-lists (optional).
+
+Note that payloads could be frequencies or scores. For dynamic indexes,
+it may be better to store frequencies because at least for some scoring
+functions the global term statistics will change over time. Scores
+should be stored when scores are quantized and precomputed.
+
+### Document lexicon
+
+This is a straight-forward structure that maps document IDs to the
+document title (or unique string ID that identifies a document across
+the entire collection). This could be a simple string array in memory,
+but may be beneficial to store in a format that can be used via memory
+mapping, such as our current `PayloadVector`.
+
+```cpp
+template <typename T, typename Payload>
+concept Mapping = requires(T const map, std::uint32_t pos) {
+    { map.operator[](pos) } -> std::convertible_to<Payload>;
+    { map.size() }  noexcept-> std::convertible_to<std::size_t>;
+};
+```
+
+### Local term lexicon
+
+Local term lexicon stores mapping from terms to their IDs. It can be
+thought of as an extension of the document lexicon.
+
+```cpp
+template <typename T, typename Payload>
+concept BidirectionalMapping = Mapping<T, Payload> && requires(T const map, Payload payload) {
+    /** Get the position of the given payload. */
+    { map.find(payload) } -> std::convertible_to<std::uint32_t>;
+};
+```
+
+### Document lengths
+
+From the interface point of view, a document lengths mapping `T` needs
+to satisfy `Mapping<T, std::uint32_t>` as defined above. However, it is
+important that its representation is efficient because of the frequent
+use of it during query processing.
+
+### Term max payloads
+
+This is very similar to document lengths, only we map from term IDs to
+a payload value. However, this does not have to be as efficient because
+it's only accessed once per query term.
+
+### Block-max payload skip-lists
+
+These are essentially posting lists containing IDs of the first
+documents in the blocks and the maximum payloads in these blocks.
