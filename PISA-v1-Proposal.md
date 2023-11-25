@@ -314,3 +314,10 @@ and collects them to a vector. This collector takes any type of cursor.
 Other cursor may constrain the type of cursors they accept. For example,
 the `MaxScore` or `BlockMaxWand` collectors will require a special
 max-score and blockmax-score (sorted) cursors, respectively.
+
+:question: Does it make sense to use "aggregating cursors" that would
+allow for composing multiple segments? For example, if we run a query on
+`n` segments, we could create `n` cursors that additionally share an
+aggregate state (top-k heap), and then we define a collector over those
+`n` cursors. Can we do this? Is it preferable over running multiple
+queries over segments and then merging the results?
