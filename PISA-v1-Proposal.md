@@ -302,8 +302,8 @@ another cursor. An example of a transformation is a scoring cursor.
 Given a cursor and a scoring function (with some additional data used
 for scoring the particular term/list), it produces another cursor with a
 floating point payload. A different kind of transformation are union or
-intersection. These can be used for more complex retrieval
-algorithms[^1].
+intersection. These can be used for more complex retrieval algorithms
+(for example: https://dl.acm.org/doi/abs/10.1145/3488560.3498489).
 
 To retrieve the final set of documents, we employ aggregations. They
 take one or more cursors, and return a set of retrieved documents. For
@@ -314,5 +314,3 @@ and collects them to a vector. This collector takes any type of cursor.
 Other cursor may constrain the type of cursors they accept. For example,
 the `MaxScore` or `BlockMaxWand` collectors will require a special
 max-score and blockmax-score (sorted) cursors, respectively.
-
-[^1]: For example: https://dl.acm.org/doi/abs/10.1145/3488560.3498489
