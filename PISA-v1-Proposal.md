@@ -383,3 +383,98 @@ it's only accessed once per query term.
 
 These are essentially posting lists containing IDs of the first
 documents in the blocks and the maximum payloads in these blocks.
+
+# Format Specs
+
+## Lexicon
+
+The format of the lexicon (mapping from consecutive IDs to payload
+values and back) is designed to operate without having to load the
+entire structure in memory, e.g., by memory mapping the file.
+
+```
++--------+--------+--------   -+
+|  0x87  |  Ver.  |        ... |
++--------+--------+--------   -+
+```
+
+The first byte is a constant identifier. When reading, we can verify
+whether this byte is correct to make sure we are using the correct type
+of data structure.
+
+The second byte is equal to the version of the format.
+
+The remaining of the format is defined for each version. The version is
+introduced in order to be able to update the format in the future but
+still be able to read old formats for backwards compatibility.
+
+### v1
+
+```
++--------+--------+--------+--------+--------+--------+--------+--------+
+|  0x87  |  0x01  | Flags  |                    0x00                    |
++--------+--------+--------+--------+--------+--------+--------+--------+
+|                                 Length                                |
++--------+--------+--------+--------+--------+--------+--------+--------+
+|                                                                       |
+|                                Offsets                                |
+|                                                                       |
++-----------------------------------------------------------------------+
+|                                                                       |
+|                                Payloads                               |
+|                                                                       |
++-----------------------------------------------------------------------+
+```
+
+Immediately after the version bit, we have flags byte.
+
+```
+ MSB                         LSB
++---+---+---+---+---+---+---+---+
+| 0 | 0 | 0 | 0 | 0 | W | E | S |
++---+---+---+---+---+---+---+---+
+```
+
+The first bit (S) indicates whether the payloads are sorted (1) or not
+(0). The second bit (E) indicates the endianness: little-endian (0) or
+big-endian (1). Note that currently we only use little-endian byte
+order, and thus E=0. We introduce the flag in case we want to allow
+big-endian encoding in the future. The next bit (W) defines the width of
+offsets: 32-bit (0) or 64-bit (1). In most use cases, the cumulative
+size of the payloads will be small enough to address it by 32-bit
+offsets. For example, if we store words that are 16-bytes long on
+average, we can address over 200 million of them. For this many
+elements, reducing the width of the offsets would save us over 700 MB.
+Still, we want to support 64-bit addressing because some payloads may be
+much longer (e.g., URLs).
+
+The rest of the bits are currently not used, but should be set to 0 to
+make sure that if more flags are introduced, we know what values to
+expect in the older iterations, and thus we can make sure to keep it
+backwards-compatible.
+
+The following 5 bytes are padding with values of 0. This is to help with
+byte alignment. When loaded to memory, it should be loaded with 8-byte
+alignment. When memory mapped, it should be already correctly aligned by
+the operating system (at least on Linux).
+
+Following the padding, there is a 64-bit unsigned integer encoding the
+number of elements in the lexicon (N).
+
+Given N and W, we can now calculate the byte range of all offsets, and
+thus the address offset for the start of the payloads. The offsets are
+N+1 E-endian unsigned integers of size determined by W (either 4 or 8
+bytes). The offsets are associated with consecutive IDs from 0 to N-1;
+the last offsets points at the first byte after the last payload. The
+offsets are relative to the beginning of the first payload, therefore
+the first offset will always be 0.
+
+Payloads are simply bytes, and must be interpreted by the software.
+Although the typical use case are strings, this can be any binary
+payload.
+
+The k-th payload boundaries are calculated by reading k-th and (k+1)-th
+offsets.
+
+If the payloads are sorted (S), we can find an ID of a certain payload
+with a binary search.
