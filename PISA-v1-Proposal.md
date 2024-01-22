@@ -386,11 +386,22 @@ documents in the blocks and the maximum payloads in these blocks.
 
 # Format Specs
 
-## Lexicon
+## Lookup table
 
-The format of the lexicon (mapping from consecutive IDs to payload
-values and back) is designed to operate without having to load the
-entire structure in memory, e.g., by memory mapping the file.
+A lookup table is a bidirectional mapping from an index, representing an
+internal ID, to a binary payload, such as string. E.g., an `N`-element
+lookup table maps values `0...N-1` to their payloads. These tables are
+used for things like mapping terms to term IDs and document IDs to
+titles or URLs.
+
+The format of a lookup table is designed to operate without having to
+parse the entire structure. Once the header is parsed, it is possible to
+operate directly on the binary format to access the data. In fact, a
+lookup table will typically be memory mapped. Therefore, it is possible
+to perform a lookup (or reverse lookup) without loading the entire
+structure into memory.
+
+The header begins as follows:
 
 ```
 +--------+--------+--------   -+
@@ -435,23 +446,23 @@ Immediately after the version bit, we have flags byte.
 +---+---+---+---+---+---+---+---+
 ```
 
-The first bit (S) indicates whether the payloads are sorted (1) or not
-(0). The second bit (E) indicates the endianness: little-endian (0) or
+The first bit (`S`) indicates whether the payloads are sorted (1) or not
+(0). The second bit (`E`) indicates the endianness: little-endian (0) or
 big-endian (1). Note that currently we only use little-endian byte
 order, and thus E=0. We introduce the flag in case we want to allow
-big-endian encoding in the future. The next bit (W) defines the width of
-offsets: 32-bit (0) or 64-bit (1). In most use cases, the cumulative
-size of the payloads will be small enough to address it by 32-bit
-offsets. For example, if we store words that are 16-bytes long on
+big-endian encoding in the future. The next bit (`W`) defines the width
+of offsets (see below): 32-bit (0) or 64-bit (1). In most use cases, the
+cumulative size of the payloads will be small enough to address it by
+32-bit offsets. For example, if we store words that are 16-bytes long on
 average, we can address over 200 million of them. For this many
 elements, reducing the width of the offsets would save us over 700 MB.
 Still, we want to support 64-bit addressing because some payloads may be
 much longer (e.g., URLs).
 
-The rest of the bits are currently not used, but should be set to 0 to
-make sure that if more flags are introduced, we know what values to
-expect in the older iterations, and thus we can make sure to keep it
-backwards-compatible.
+The rest of the bits in the flags byte are currently not used, but
+should be set to 0 to make sure that if more flags are introduced, we
+know what values to expect in the older iterations, and thus we can make
+sure to keep it backwards-compatible.
 
 The following 5 bytes are padding with values of 0. This is to help with
 byte alignment. When loaded to memory, it should be loaded with 8-byte
@@ -459,17 +470,17 @@ alignment. When memory mapped, it should be already correctly aligned by
 the operating system (at least on Linux).
 
 Following the padding, there is a 64-bit unsigned integer encoding the
-number of elements in the lexicon (N).
+number of elements in the lexicon (`N`).
 
-Given N and W, we can now calculate the byte range of all offsets, and
-thus the address offset for the start of the payloads. The offsets are
-N+1 E-endian unsigned integers of size determined by W (either 4 or 8
-bytes). The offsets are associated with consecutive IDs from 0 to N-1;
-the last offsets points at the first byte after the last payload. The
-offsets are relative to the beginning of the first payload, therefore
-the first offset will always be 0.
+Given `N` and `W`, we can now calculate the byte range of all offsets,
+and thus the address offset for the start of the payloads. The offsets
+are `N+1` E-endian unsigned integers of size determined by `W` (either 4
+or 8 bytes). The offsets are associated with consecutive IDs from 0 to
+`N-1`; the last offsets points at the first byte after the last payload.
+The offsets are relative to the beginning of the first payload,
+therefore the first offset will always be 0.
 
-Payloads are simply bytes, and must be interpreted by the software.
+Payloads are arbitrary bytes, and must be interpreted by the software.
 Although the typical use case are strings, this can be any binary
 payload.
 
